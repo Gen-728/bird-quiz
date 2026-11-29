@@ -1,0 +1,1408 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="鑑別ドリル">
+<meta name="theme-color" content="#f3f5f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1412" media="(prefers-color-scheme: dark)">
+<title>野鳥鑑別ドリル</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@1,6..72,400;1,6..72,500&display=swap">
+<style>
+/* Layout: one narrow column for phone portrait — sticky score bar, photo plate, answer area, fixed bottom action bar */
+:root{
+  --bg:#f3f5f2; --surface:#ffffff; --ink:#17201c; --muted:#5b6a63; --line:#d6ded9;
+  --accent:#0d6a88; --accent-ink:#ffffff; --accent-soft:#e1eff4;
+  --ok:#1d7a3d; --ok-soft:#e3f3e7; --ng:#b3261e; --ng-soft:#fbe7e5;
+  --plate:#0e1311;
+  --f-ja:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",system-ui,sans-serif;
+  --f-sci:"Newsreader","Iowan Old Style","Times New Roman",serif;
+  --r:12px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#0f1412; --surface:#18201c; --ink:#e5ece8; --muted:#94a49c; --line:#2b3631;
+  --accent:#53b6d6; --accent-ink:#06222c; --accent-soft:#16313a;
+  --ok:#62c682; --ok-soft:#143021; --ng:#f2857c; --ng-soft:#3a1b19;
+  --plate:#050706; color-scheme:dark;
+}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-ja);font-size:16px;line-height:1.55;-webkit-text-size-adjust:100%;
+  padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0px)}
+.top .wrap{display:flex;flex-direction:column;gap:8px;padding-block:10px}
+.row{display:flex;align-items:center;gap:8px}
+.brand{font-weight:700;font-size:15px;letter-spacing:.02em;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand small{font-weight:500;color:var(--muted);font-size:12px;margin-left:6px}
+.score{display:flex;align-items:baseline;gap:6px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.score b{font-size:20px}
+.score span{color:var(--muted);font-size:12px}
+.iconbtn{border:1px solid var(--line);background:var(--surface);border-radius:999px;height:34px;padding:0 12px;font-size:13px;display:inline-flex;align-items:center;gap:4px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:3px;gap:3px;flex:1}
+.seg button{border:0;white-space:nowrap;background:transparent;border-radius:999px;height:32px;font-size:14px;font-weight:600;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.badge{display:inline-block;min-width:1.5em;padding:0 5px;border-radius:999px;background:var(--ng-soft);color:var(--ng);font-size:12px;line-height:1.6;font-variant-numeric:tabular-nums}
+.seg button[aria-pressed="true"] .badge{background:rgba(255,255,255,.25);color:inherit}
+
+/* settings */
+.settings{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:grid;gap:14px;margin-top:12px}
+.settings label.line{display:flex;align-items:center;gap:10px;font-size:15px}
+.settings .lbl{font-size:12px;color:var(--muted);letter-spacing:.06em;margin-bottom:6px}
+.settings select{width:100%;height:42px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px}
+.settings input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
+.note{font-size:12px;color:var(--muted);margin-top:-8px;line-height:1.5}
+.linkbtn{border:0;background:none;color:var(--accent);padding:0;font-size:14px;text-decoration:underline;text-underline-offset:3px;justify-self:start}
+
+/* photo plate */
+main .wrap{display:flex;flex-direction:column;gap:12px;padding-block:14px}
+.plate{position:relative;width:100%;max-width:100%;aspect-ratio:4/3;background:var(--plate);border-radius:var(--r);overflow:hidden}
+.plate img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .25s}
+.plate img.on{opacity:1}
+.plate .msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#cfd8d3;font-size:14px;text-align:center;padding:16px}
+.spin{width:28px;height:28px;border-radius:50%;border:3px solid rgba(255,255,255,.2);border-top-color:#fff;animation:sp 0.9s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.spin{animation:none}.plate img{transition:none}}
+.qno{position:absolute;left:10px;top:10px;background:rgba(0,0,0,.55);color:#fff;font-size:12px;padding:2px 8px;border-radius:999px;font-variant-numeric:tabular-nums}
+.attr{font-size:11px;color:var(--muted);line-height:1.4;margin-top:-6px;overflow-wrap:anywhere}
+.attr a{color:inherit}
+
+.prompt{font-size:14px;color:var(--muted)}
+.prompt b{color:var(--ink)}
+
+/* choices */
+.choices{display:grid;grid-template-columns:1fr;gap:8px}
+.choice{display:flex;align-items:center;gap:10px;min-height:54px;padding:10px 14px;border:1.5px solid var(--line);border-radius:var(--r);background:var(--surface);text-align:left;font-size:17px;font-weight:600}
+.choice .k{flex:none;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;font-size:12px;color:var(--muted);font-weight:600}
+.choice:active:not(:disabled){transform:scale(.99)}
+.choice:disabled{cursor:default}
+.choice.ok{border-color:var(--ok);background:var(--ok-soft)}
+.choice.ok .k{border-color:var(--ok);background:var(--ok);color:var(--surface)}
+.choice.ng{border-color:var(--ng);background:var(--ng-soft)}
+.choice.ng .k{border-color:var(--ng);background:var(--ng);color:var(--surface)}
+.choice.dim{opacity:.55}
+
+/* typed */
+.typed{display:flex;gap:8px}
+.typed input{flex:1;min-width:0;height:52px;border:1.5px solid var(--line);border-radius:var(--r);background:var(--surface);padding:0 14px;font-size:18px}
+.typed input:focus{border-color:var(--accent);outline:none}
+.typed button{flex:none;height:52px;padding:0 18px;border:0;border-radius:var(--r);background:var(--accent);color:var(--accent-ink);font-weight:700}
+.typed button:disabled,.choice:disabled{opacity:1}
+.typed-sub{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted)}
+.typed-sub button{border:0;background:none;color:var(--muted);text-decoration:underline;text-underline-offset:3px;padding:4px 0}
+
+/* result */
+.result{border-radius:var(--r);padding:14px 16px;border:1.5px solid var(--line);background:var(--surface);display:grid;gap:4px}
+.result.ok{border-color:var(--ok)}
+.result.ng{border-color:var(--ng)}
+.verdict{font-size:13px;font-weight:700;letter-spacing:.08em}
+.result.ok .verdict{color:var(--ok)}
+.result.ng .verdict{color:var(--ng)}
+.ans-ja{font-size:26px;font-weight:700;line-height:1.3}
+.ans-sci{font-family:var(--f-sci);font-style:italic;font-size:19px;line-height:1.3}
+.ans-fam{font-size:14px;color:var(--muted)}
+.ans-fam b{color:var(--ink);font-weight:600}
+.yours{font-size:13px;color:var(--muted)}
+.yours s{color:var(--ng)}
+.result a.obs{font-size:13px;color:var(--accent);margin-top:4px}
+
+.empty{background:var(--surface);border:1px dashed var(--line);border-radius:var(--r);padding:24px 16px;text-align:center;color:var(--muted);display:grid;gap:10px;justify-items:center}
+
+/* bottom bar */
+.bottom{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.bottom .wrap{padding-block:12px}
+.next{width:100%;height:52px;border:0;border-radius:var(--r);background:var(--ink);color:var(--bg);font-size:17px;font-weight:700}
+.next:disabled{opacity:.35;cursor:default}
+.foot{font-size:11px;color:var(--muted);padding-block:8px 0}
+.foot a{color:inherit}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="row">
+      <div class="brand">野鳥鑑別ドリル<small id="scopeLabel"></small></div>
+      <div class="score" aria-live="polite"><b id="rate">–</b><span id="tally">0 / 0</span></div>
+      <button class="iconbtn" id="setBtn" aria-expanded="false" aria-controls="settings">設定</button>
+    </div>
+    <div class="row">
+      <div class="seg" role="group" aria-label="出題モード">
+        <button id="modeNormal" aria-pressed="true">通常</button>
+        <button id="modeReview" aria-pressed="false">苦手復習 <span class="badge" id="wrongCount">0</span></button>
+      </div>
+      <div class="seg" role="group" aria-label="回答方式" style="flex:.9">
+        <button id="ansChoice" aria-pressed="true">4択</button>
+        <button id="ansTyped" aria-pressed="false">記述</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <section class="settings" id="settings" hidden>
+      <div>
+        <div class="lbl">出題する科</div>
+        <select id="famSel" aria-label="出題する科"></select>
+      </div>
+      <label class="line"><input type="checkbox" id="screen"> 識別しにくい写真を除外する（画像判定）</label>
+      <div class="note" id="screenState"></div>
+      <label class="line"><input type="checkbox" id="incB"> 外来種（Part B）も出題する</label>
+      <label class="line"><input type="checkbox" id="removeOnOk" checked> 苦手復習で正解したらリストから外す</label>
+      <button class="linkbtn" id="resetScore">正答率カウンターをリセット</button>
+      <button class="linkbtn" id="resetWrong">苦手リストを空にする</button>
+    </section>
+
+    <div class="plate" id="plate">
+      <img id="photo" alt="出題中の鳥の写真">
+      <div class="msg" id="plateMsg"><div class="spin"></div><div>iNaturalistから写真を取得中…</div></div>
+      <div class="qno" id="qno" hidden></div>
+    </div>
+    <div class="attr" id="attr">&nbsp;</div>
+
+    <div id="qArea">
+      <div class="prompt" id="prompt">この鳥の和名は？</div>
+    </div>
+    <div class="choices" id="choices"></div>
+    <form class="typed" id="typedForm" hidden autocomplete="off">
+      <input id="typedInput" type="text" inputmode="text" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="和名を入力（ひらがな可）" aria-label="和名を入力">
+      <button type="submit" id="typedGo">判定</button>
+    </form>
+    <div class="typed-sub" id="typedSub" hidden><span>カタカナ・ひらがなどちらでも可</span><button type="button" id="giveUp">わからない</button></div>
+    <div class="result" id="result" hidden aria-live="polite"></div>
+    <div class="empty" id="empty" hidden></div>
+
+    <div class="foot">写真：<a href="https://www.inaturalist.org/" target="_blank" rel="noopener">iNaturalist</a> の研究グレード観察記録のうちCCライセンスのもの（著作権は各撮影者）。種リスト：日本鳥類目録 改訂第8版（日本鳥学会）。</div>
+  </div>
+</main>
+
+<div class="bottom">
+  <div class="wrap"><button class="next" id="nextBtn" disabled>次の問題</button></div>
+</div>
+
+<script>
+const FAMILIES=[
+["カモ科","Anatidae","カモ目"],
+["キジ科","Phasianidae","キジ目"],
+["ヨタカ科","Caprimulgidae","ヨタカ目"],
+["アマツバメ科","Apodidae","アマツバメ目"],
+["ノガン科","Otididae","ノガン目"],
+["カッコウ科","Cuculidae","カッコウ目"],
+["サケイ科","Pteroclidae","サケイ目"],
+["ハト科","Columbidae","ハト目"],
+["クイナ科","Rallidae","ツル目"],
+["ツル科","Gruidae","ツル目"],
+["カイツブリ科","Podicipedidae","カイツブリ目"],
+["ミフウズラ科","Turnicidae","チドリ目"],
+["ミヤコドリ科","Haematopodidae","チドリ目"],
+["セイタカシギ科","Recurvirostridae","チドリ目"],
+["チドリ科","Charadriidae","チドリ目"],
+["タマシギ科","Rostratulidae","チドリ目"],
+["レンカク科","Jacanidae","チドリ目"],
+["シギ科","Scolopacidae","チドリ目"],
+["ツバメチドリ科","Glareolidae","チドリ目"],
+["カモメ科","Laridae","チドリ目"],
+["トウゾクカモメ科","Stercorariidae","チドリ目"],
+["ウミスズメ科","Alcidae","チドリ目"],
+["ネッタイチョウ科","Phaethontidae","ネッタイチョウ目"],
+["アビ科","Gaviidae","アビ目"],
+["アシナガウミツバメ科","Oceanitidae","ミズナギドリ目"],
+["アホウドリ科","Diomedeidae","ミズナギドリ目"],
+["ウミツバメ科","Hydrobatidae","ミズナギドリ目"],
+["ミズナギドリ科","Procellariidae","ミズナギドリ目"],
+["コウノトリ科","Ciconiidae","コウノトリ目"],
+["グンカンドリ科","Fregatidae","カツオドリ目"],
+["カツオドリ科","Sulidae","カツオドリ目"],
+["ウ科","Phalacrocoracidae","カツオドリ目"],
+["トキ科","Threskiornithidae","ペリカン目"],
+["サギ科","Ardeidae","ペリカン目"],
+["ペリカン科","Pelecanidae","ペリカン目"],
+["ミサゴ科","Pandionidae","タカ目"],
+["タカ科","Accipitridae","タカ目"],
+["フクロウ科","Strigidae","フクロウ目"],
+["ヤツガシラ科","Upupidae","サイチョウ目"],
+["ブッポウソウ科","Coraciidae","ブッポウソウ目"],
+["カワセミ科","Alcedinidae","ブッポウソウ目"],
+["ハチクイ科","Meropidae","ブッポウソウ目"],
+["キツツキ科","Picidae","キツツキ目"],
+["ハヤブサ科","Falconidae","ハヤブサ目"],
+["ヤイロチョウ科","Pittidae","スズメ目"],
+["モリツバメ科","Artamidae","スズメ目"],
+["サンショウクイ科","Campephagidae","スズメ目"],
+["コウライウグイス科","Oriolidae","スズメ目"],
+["オウチュウ科","Dicruridae","スズメ目"],
+["カササギヒタキ科","Monarchidae","スズメ目"],
+["モズ科","Laniidae","スズメ目"],
+["カラス科","Corvidae","スズメ目"],
+["レンジャク科","Bombycillidae","スズメ目"],
+["シジュウカラ科","Paridae","スズメ目"],
+["ツリスガラ科","Remizidae","スズメ目"],
+["ヒゲガラ科","Panuridae","スズメ目"],
+["ヒバリ科","Alaudidae","スズメ目"],
+["ヒヨドリ科","Pycnonotidae","スズメ目"],
+["ツバメ科","Hirundinidae","スズメ目"],
+["ウグイス科","Cettiidae","スズメ目"],
+["エナガ科","Aegithalidae","スズメ目"],
+["ムシクイ科","Phylloscopidae","スズメ目"],
+["ヨシキリ科","Acrocephalidae","スズメ目"],
+["センニュウ科","Locustellidae","スズメ目"],
+["セッカ科","Cisticolidae","スズメ目"],
+["ズグロムシクイ科","Sylviidae","スズメ目"],
+["メジロ科","Zosteropidae","スズメ目"],
+["キクイタダキ科","Regulidae","スズメ目"],
+["ミソサザイ科","Troglodytidae","スズメ目"],
+["ゴジュウカラ科","Sittidae","スズメ目"],
+["キバシリ科","Certhiidae","スズメ目"],
+["ムクドリ科","Sturnidae","スズメ目"],
+["ツグミ科","Turdidae","スズメ目"],
+["ヒタキ科","Muscicapidae","スズメ目"],
+["カワガラス科","Cinclidae","スズメ目"],
+["スズメ科","Passeridae","スズメ目"],
+["イワヒバリ科","Prunellidae","スズメ目"],
+["セキレイ科","Motacillidae","スズメ目"],
+["アトリ科","Fringillidae","スズメ目"],
+["ツメナガホオジロ科","Calcariidae","スズメ目"],
+["ホオジロ科","Emberizidae","スズメ目"],
+["ゴマフスズメ科","Passerellidae","スズメ目"],
+["アメリカムシクイ科","Parulidae","スズメ目"],
+["ハウズラ科","Odontophoridae","キジ目"],
+["ヨウム科","Psittacidae","インコ目"],
+["インコ科","Psittaculidae","インコ目"],
+["ソウシチョウ科","Leiothrichidae","スズメ目"],
+["ハタオリドリ科","Ploceidae","スズメ目"],
+["カエデチョウ科","Estrildidae","スズメ目"],
+["テンニンチョウ科","Viduidae","スズメ目"],
+["フウキンチョウ科","Thraupidae","スズメ目"]];
+const SPECIES=[
+["リュウキュウガモ","Dendrocygna javanica",0,"A"],
+["コクガン","Branta bernicla",0,"A"],
+["アオガン","Branta ruficollis",0,"A"],
+["カナダガン","Branta canadensis",0,"A"],
+["シジュウカラガン","Branta hutchinsii",0,"A"],
+["インドガン","Anser indicus",0,"A"],
+["ミカドガン","Anser canagicus",0,"A"],
+["ハクガン","Anser caerulescens",0,"A"],
+["ハイイロガン","Anser anser",0,"A"],
+["サカツラガン","Anser cygnoid",0,"A"],
+["ヒシクイ","Anser fabalis",0,"A"],
+["マガン","Anser albifrons",0,"A"],
+["カリガネ","Anser erythropus",0,"A"],
+["コブハクチョウ","Cygnus olor",0,"A"],
+["ナキハクチョウ","Cygnus buccinator",0,"A"],
+["コハクチョウ","Cygnus columbianus",0,"A"],
+["オオハクチョウ","Cygnus cygnus",0,"A"],
+["ツクシガモ","Tadorna tadorna",0,"A"],
+["アカツクシガモ","Tadorna ferruginea",0,"A"],
+["カンムリツクシガモ","Tadorna cristata",0,"A"],
+["オシドリ","Aix galericulata",0,"A"],
+["ナンキンオシ","Nettapus coromandelianus",0,"A"],
+["トモエガモ","Sibirionetta formosa",0,"A"],
+["シマアジ","Spatula querquedula",0,"A"],
+["ミカヅキシマアジ","Spatula discors",0,"A"],
+["ハシビロガモ","Spatula clypeata",0,"A"],
+["オカヨシガモ","Mareca strepera",0,"A"],
+["ヨシガモ","Mareca falcata",0,"A"],
+["ヒドリガモ","Mareca penelope",0,"A"],
+["アメリカヒドリ","Mareca americana",0,"A"],
+["アカノドカルガモ","Anas luzonica",0,"A"],
+["カルガモ","Anas zonorhyncha",0,"A"],
+["マガモ","Anas platyrhynchos",0,"A"],
+["オナガガモ","Anas acuta",0,"A"],
+["コガモ","Anas crecca",0,"A"],
+["アカハシハジロ","Netta rufina",0,"A"],
+["オオホシハジロ","Aythya valisineria",0,"A"],
+["アメリカホシハジロ","Aythya americana",0,"A"],
+["ホシハジロ","Aythya ferina",0,"A"],
+["アカハジロ","Aythya baeri",0,"A"],
+["メジロガモ","Aythya nyroca",0,"A"],
+["クビワキンクロ","Aythya collaris",0,"A"],
+["キンクロハジロ","Aythya fuligula",0,"A"],
+["スズガモ","Aythya marila",0,"A"],
+["コスズガモ","Aythya affinis",0,"A"],
+["コケワタガモ","Polysticta stelleri",0,"A"],
+["ケワタガモ","Somateria spectabilis",0,"A"],
+["シノリガモ","Histrionicus histrionicus",0,"A"],
+["アラナミキンクロ","Melanitta perspicillata",0,"A"],
+["アメリカビロードキンクロ","Melanitta deglandi",0,"A"],
+["ビロードキンクロ","Melanitta stejnegeri",0,"A"],
+["クロガモ","Melanitta americana",0,"A"],
+["コオリガモ","Clangula hyemalis",0,"A"],
+["ヒメハジロ","Bucephala albeola",0,"A"],
+["ホオジロガモ","Bucephala clangula",0,"A"],
+["ミコアイサ","Mergellus albellus",0,"A"],
+["オウギアイサ","Lophodytes cucullatus",0,"A"],
+["カワアイサ","Mergus merganser",0,"A"],
+["ウミアイサ","Mergus serrator",0,"A"],
+["コウライアイサ","Mergus squamatus",0,"A"],
+["エゾライチョウ","Tetrastes bonasia",1,"A"],
+["ライチョウ","Lagopus muta",1,"A"],
+["ヤマドリ","Syrmaticus soemmerringii",1,"A"],
+["キジ","Phasianus versicolor",1,"A"],
+["ウズラ","Coturnix japonica",1,"A"],
+["ヨタカ","Caprimulgus jotaka",2,"A"],
+["ハリオアマツバメ","Hirundapus caudacutus",3,"A"],
+["クロビタイハリオアマツバメ","Hirundapus cochinchinensis",3,"A"],
+["アマツバメ","Apus pacificus",3,"A"],
+["ヒメアマツバメ","Apus nipalensis",3,"A"],
+["ノガン","Otis tarda",4,"A"],
+["ヒメノガン","Tetrax tetrax",4,"A"],
+["バンケン","Centropus bengalensis",5,"A"],
+["カンムリカッコウ","Clamator coromandus",5,"A"],
+["オニカッコウ","Eudynamys scolopaceus",5,"A"],
+["キジカッコウ","Urodynamis taitensis",5,"A"],
+["ヒメカッコウ","Cacomantis merulinus",5,"A"],
+["オオジュウイチ","Hierococcyx sparverioides",5,"A"],
+["ジュウイチ","Hierococcyx hyperythrus",5,"A"],
+["ホトトギス","Cuculus poliocephalus",5,"A"],
+["セグロカッコウ","Cuculus micropterus",5,"A"],
+["ツツドリ","Cuculus optatus",5,"A"],
+["カッコウ","Cuculus canorus",5,"A"],
+["サケイ","Syrrhaptes paradoxus",6,"A"],
+["ヒメモリバト","Columba oenas",7,"A"],
+["カラスバト","Columba janthina",7,"A"],
+["オガサワラカラスバト","Columba versicolor",7,"A"],
+["リュウキュウカラスバト","Columba jouyi",7,"A"],
+["キジバト","Streptopelia orientalis",7,"A"],
+["シラコバト","Streptopelia decaocto",7,"A"],
+["ベニバト","Streptopelia tranquebarica",7,"A"],
+["キンバト","Chalcophaps indica",7,"A"],
+["アオバト","Treron sieboldii",7,"A"],
+["ズアカアオバト","Treron formosae",7,"A"],
+["クロアゴヒメアオバト","Ptilinopus leclancheri",7,"A"],
+["クイナ","Rallus indicus",8,"A"],
+["ウズラクイナ","Crex crex",8,"A"],
+["ミナミクイナ","Lewinia striata",8,"A"],
+["ヤンバルクイナ","Hypotaenidia okinawae",8,"A"],
+["バン","Gallinula chloropus",8,"A"],
+["オオバン","Fulica atra",8,"A"],
+["シマクイナ","Coturnicops exquisitus",8,"A"],
+["ヒクイナ","Zapornia fusca",8,"A"],
+["コウライクイナ","Zapornia paykullii",8,"A"],
+["ヒメクイナ","Zapornia pusilla",8,"A"],
+["オオクイナ","Rallina eurizonoides",8,"A"],
+["マミジロクイナ","Poliolimnas cinereus",8,"A"],
+["ツルクイナ","Gallicrex cinerea",8,"A"],
+["シロハラクイナ","Amaurornis phoenicurus",8,"A"],
+["ソデグロヅル","Leucogeranus leucogeranus",9,"A"],
+["カナダヅル","Antigone canadensis",9,"A"],
+["マナヅル","Antigone vipio",9,"A"],
+["アネハヅル","Anthropoides virgo",9,"A"],
+["タンチョウ","Grus japonensis",9,"A"],
+["クロヅル","Grus grus",9,"A"],
+["ナベヅル","Grus monacha",9,"A"],
+["カイツブリ","Tachybaptus ruficollis",10,"A"],
+["アカエリカイツブリ","Podiceps grisegena",10,"A"],
+["カンムリカイツブリ","Podiceps cristatus",10,"A"],
+["ミミカイツブリ","Podiceps auritus",10,"A"],
+["ハジロカイツブリ","Podiceps nigricollis",10,"A"],
+["ミフウズラ","Turnix suscitator",11,"A"],
+["ミヤコドリ","Haematopus ostralegus",12,"A"],
+["セイタカシギ","Himantopus himantopus",13,"A"],
+["オーストラリアセイタカシギ","Himantopus leucocephalus",13,"A"],
+["ソリハシセイタカシギ","Recurvirostra avosetta",13,"A"],
+["タゲリ","Vanellus vanellus",14,"A"],
+["ケリ","Vanellus cinereus",14,"A"],
+["ヨーロッパムナグロ","Pluvialis apricaria",14,"A"],
+["ムナグロ","Pluvialis fulva",14,"A"],
+["ダイゼン","Pluvialis squatarola",14,"A"],
+["ハジロコチドリ","Charadrius hiaticula",14,"A"],
+["ミズカキチドリ","Charadrius semipalmatus",14,"A"],
+["イカルチドリ","Charadrius placidus",14,"A"],
+["コチドリ","Charadrius dubius",14,"A"],
+["シロチドリ","Charadrius alexandrinus",14,"A"],
+["オオメダイチドリ","Charadrius leschenaultii",14,"A"],
+["メダイチドリ","Charadrius mongolus",14,"A"],
+["オオチドリ","Charadrius veredus",14,"A"],
+["コバシチドリ","Eudromias morinellus",14,"A"],
+["タマシギ","Rostratula benghalensis",15,"A"],
+["レンカク","Hydrophasianus chirurgus",16,"A"],
+["ハリモモチュウシャク","Numenius tahitiensis",17,"A"],
+["チュウシャクシギ","Numenius phaeopus",17,"A"],
+["コシャクシギ","Numenius minutus",17,"A"],
+["ホウロクシギ","Numenius madagascariensis",17,"A"],
+["シロハラチュウシャクシギ","Numenius tenuirostris",17,"A"],
+["ダイシャクシギ","Numenius arquata",17,"A"],
+["オオソリハシシギ","Limosa lapponica",17,"A"],
+["オグロシギ","Limosa limosa",17,"A"],
+["アメリカオグロシギ","Limosa haemastica",17,"A"],
+["キョウジョシギ","Arenaria interpres",17,"A"],
+["オバシギ","Calidris tenuirostris",17,"A"],
+["コオバシギ","Calidris canutus",17,"A"],
+["エリマキシギ","Calidris pugnax",17,"A"],
+["キリアイ","Calidris falcinellus",17,"A"],
+["ウズラシギ","Calidris acuminata",17,"A"],
+["アシナガシギ","Calidris himantopus",17,"A"],
+["サルハマシギ","Calidris ferruginea",17,"A"],
+["オジロトウネン","Calidris temminckii",17,"A"],
+["ヒバリシギ","Calidris subminuta",17,"A"],
+["ヘラシギ","Calidris pygmaea",17,"A"],
+["トウネン","Calidris ruficollis",17,"A"],
+["ミユビシギ","Calidris alba",17,"A"],
+["ハマシギ","Calidris alpina",17,"A"],
+["チシマシギ","Calidris ptilocnemis",17,"A"],
+["ヒメウズラシギ","Calidris bairdii",17,"A"],
+["ヨーロッパトウネン","Calidris minuta",17,"A"],
+["コシジロウズラシギ","Calidris fuscicollis",17,"A"],
+["コモンシギ","Calidris subruficollis",17,"A"],
+["アメリカウズラシギ","Calidris melanotos",17,"A"],
+["ヒメハマシギ","Calidris mauri",17,"A"],
+["シベリアオオハシシギ","Limnodromus semipalmatus",17,"A"],
+["オオハシシギ","Limnodromus scolopaceus",17,"A"],
+["アメリカオオハシシギ","Limnodromus griseus",17,"A"],
+["ヤマシギ","Scolopax rusticola",17,"A"],
+["アマミヤマシギ","Scolopax mira",17,"A"],
+["コシギ","Lymnocryptes minimus",17,"A"],
+["アオシギ","Gallinago solitaria",17,"A"],
+["オオジシギ","Gallinago hardwickii",17,"A"],
+["ハリオシギ","Gallinago stenura",17,"A"],
+["チュウジシギ","Gallinago megala",17,"A"],
+["タシギ","Gallinago gallinago",17,"A"],
+["ソリハシシギ","Xenus cinereus",17,"A"],
+["アメリカヒレアシシギ","Phalaropus tricolor",17,"A"],
+["アカエリヒレアシシギ","Phalaropus lobatus",17,"A"],
+["ハイイロヒレアシシギ","Phalaropus fulicarius",17,"A"],
+["イソシギ","Actitis hypoleucos",17,"A"],
+["アメリカイソシギ","Actitis macularius",17,"A"],
+["クサシギ","Tringa ochropus",17,"A"],
+["メリケンキアシシギ","Tringa incana",17,"A"],
+["キアシシギ","Tringa brevipes",17,"A"],
+["コキアシシギ","Tringa flavipes",17,"A"],
+["アカアシシギ","Tringa totanus",17,"A"],
+["コアオアシシギ","Tringa stagnatilis",17,"A"],
+["タカブシギ","Tringa glareola",17,"A"],
+["ツルシギ","Tringa erythropus",17,"A"],
+["アオアシシギ","Tringa nebularia",17,"A"],
+["カラフトアオアシシギ","Tringa guttifer",17,"A"],
+["オオキアシシギ","Tringa melanoleuca",17,"A"],
+["ツバメチドリ","Glareola maldivarum",18,"A"],
+["クロアジサシ","Anous stolidus",19,"A"],
+["ヒメクロアジサシ","Anous minutus",19,"A"],
+["ハイイロアジサシ","Anous ceruleus",19,"A"],
+["シロアジサシ","Gygis alba",19,"A"],
+["ミツユビカモメ","Rissa tridactyla",19,"A"],
+["アカアシミツユビカモメ","Rissa brevirostris",19,"A"],
+["ゾウゲカモメ","Pagophila eburnea",19,"A"],
+["クビワカモメ","Xema sabini",19,"A"],
+["ハシボソカモメ","Chroicocephalus genei",19,"A"],
+["ボナパルトカモメ","Chroicocephalus philadelphia",19,"A"],
+["チャガシラカモメ","Chroicocephalus brunnicephalus",19,"A"],
+["ユリカモメ","Chroicocephalus ridibundus",19,"A"],
+["ズグロカモメ","Saundersilarus saundersi",19,"A"],
+["ヒメカモメ","Hydrocoloeus minutus",19,"A"],
+["ヒメクビワカモメ","Rhodostethia rosea",19,"A"],
+["ワライカモメ","Leucophaeus atricilla",19,"A"],
+["アメリカズグロカモメ","Leucophaeus pipixcan",19,"A"],
+["ゴビズキンカモメ","Ichthyaetus relictus",19,"A"],
+["オオズグロカモメ","Ichthyaetus ichthyaetus",19,"A"],
+["ウミネコ","Larus crassirostris",19,"A"],
+["カモメ","Larus canus",19,"A"],
+["ワシカモメ","Larus glaucescens",19,"A"],
+["シロカモメ","Larus hyperboreus",19,"A"],
+["アイスランドカモメ","Larus glaucoides",19,"A"],
+["セグロカモメ","Larus vegae",19,"A"],
+["オオセグロカモメ","Larus schistisagus",19,"A"],
+["ニシセグロカモメ","Larus fuscus",19,"A"],
+["ハシブトアジサシ","Gelochelidon nilotica",19,"A"],
+["オニアジサシ","Hydroprogne caspia",19,"A"],
+["オオアジサシ","Thalasseus bergii",19,"A"],
+["ベンガルアジサシ","Thalasseus bengalensis",19,"A"],
+["コアジサシ","Sternula albifrons",19,"A"],
+["アメリカコアジサシ","Sternula antillarum",19,"A"],
+["コシジロアジサシ","Onychoprion aleuticus",19,"A"],
+["ナンヨウマミジロアジサシ","Onychoprion lunatus",19,"A"],
+["マミジロアジサシ","Onychoprion anaethetus",19,"A"],
+["セグロアジサシ","Onychoprion fuscatus",19,"A"],
+["ベニアジサシ","Sterna dougallii",19,"A"],
+["エリグロアジサシ","Sterna sumatrana",19,"A"],
+["アジサシ","Sterna hirundo",19,"A"],
+["キョクアジサシ","Sterna paradisaea",19,"A"],
+["クロハラアジサシ","Chlidonias hybrida",19,"A"],
+["ハジロクロハラアジサシ","Chlidonias leucopterus",19,"A"],
+["ハシグロクロハラアジサシ","Chlidonias niger",19,"A"],
+["オオトウゾクカモメ","Stercorarius maccormicki",20,"A"],
+["トウゾクカモメ","Stercorarius pomarinus",20,"A"],
+["クロトウゾクカモメ","Stercorarius parasiticus",20,"A"],
+["シロハラトウゾクカモメ","Stercorarius longicaudus",20,"A"],
+["ヒメウミスズメ","Alle alle",21,"A"],
+["ハシブトウミガラス","Uria lomvia",21,"A"],
+["ウミガラス","Uria aalge",21,"A"],
+["ウミバト","Cepphus columba",21,"A"],
+["ケイマフリ","Cepphus carbo",21,"A"],
+["マダラウミスズメ","Brachyramphus perdix",21,"A"],
+["ウミスズメ","Synthliboramphus antiquus",21,"A"],
+["カンムリウミスズメ","Synthliboramphus wumizusume",21,"A"],
+["アメリカウミスズメ","Ptychoramphus aleuticus",21,"A"],
+["ウミオウム","Aethia psittacula",21,"A"],
+["コウミスズメ","Aethia pusilla",21,"A"],
+["シラヒゲウミスズメ","Aethia pygmaea",21,"A"],
+["エトロフウミスズメ","Aethia cristatella",21,"A"],
+["ウトウ","Cerorhinca monocerata",21,"A"],
+["ツノメドリ","Fratercula corniculata",21,"A"],
+["エトピリカ","Fratercula cirrhata",21,"A"],
+["アカオネッタイチョウ","Phaethon rubricauda",22,"A"],
+["シラオネッタイチョウ","Phaethon lepturus",22,"A"],
+["アビ","Gavia stellata",23,"A"],
+["オオハム","Gavia arctica",23,"A"],
+["シロエリオオハム","Gavia pacifica",23,"A"],
+["ハシグロアビ","Gavia immer",23,"A"],
+["ハシジロアビ","Gavia adamsii",23,"A"],
+["アシナガウミツバメ","Oceanites oceanicus",24,"A"],
+["コアホウドリ","Phoebastria immutabilis",25,"A"],
+["クロアシアホウドリ","Phoebastria nigripes",25,"A"],
+["アホウドリ","Phoebastria albatrus",25,"A"],
+["ハイイロウミツバメ","Hydrobates furcatus",26,"A"],
+["ヒメクロウミツバメ","Hydrobates monorhis",26,"A"],
+["クロウミツバメ","Hydrobates matsudairae",26,"A"],
+["コシジロウミツバメ","Hydrobates leucorhous",26,"A"],
+["クロコシジロウミツバメ","Hydrobates castro",26,"A"],
+["オーストンウミツバメ","Hydrobates tristrami",26,"A"],
+["フルマカモメ","Fulmarus glacialis",27,"A"],
+["ハジロミズナギドリ","Pterodroma solandri",27,"A"],
+["オオシロハラミズナギドリ","Pterodroma externa",27,"A"],
+["カワリシロハラミズナギドリ","Pterodroma neglecta",27,"A"],
+["ハワイシロハラミズナギドリ","Pterodroma sandwichensis",27,"A"],
+["マダラシロハラミズナギドリ","Pterodroma inexpectata",27,"A"],
+["クビワオオシロハラミズナギドリ","Pterodroma cervicalis",27,"A"],
+["ハグロシロハラミズナギドリ","Pterodroma nigripennis",27,"A"],
+["シロハラミズナギドリ","Pterodroma hypoleuca",27,"A"],
+["ヒメシロハラミズナギドリ","Pterodroma longirostris",27,"A"],
+["オオミズナギドリ","Calonectris leucomelas",27,"A"],
+["オナガミズナギドリ","Ardenna pacifica",27,"A"],
+["ミナミオナガミズナギドリ","Ardenna bulleri",27,"A"],
+["ハイイロミズナギドリ","Ardenna grisea",27,"A"],
+["ハシボソミズナギドリ","Ardenna tenuirostris",27,"A"],
+["シロハラアカアシミズナギドリ","Ardenna creatopus",27,"A"],
+["アカアシミズナギドリ","Ardenna carneipes",27,"A"],
+["コミズナギドリ","Puffinus nativitatis",27,"A"],
+["オガサワラヒメミズナギドリ","Puffinus bryani",27,"A"],
+["ハワイセグロミズナギドリ","Puffinus newelli",27,"A"],
+["オガサワラミズナギドリ","Puffinus bannermani",27,"A"],
+["アナドリ","Bulweria bulwerii",27,"A"],
+["ナベコウ","Ciconia nigra",28,"A"],
+["コウノトリ","Ciconia boyciana",28,"A"],
+["オオグンカンドリ","Fregata minor",29,"A"],
+["コグンカンドリ","Fregata ariel",29,"A"],
+["アオツラカツオドリ","Sula dactylatra",30,"A"],
+["アカアシカツオドリ","Sula sula",30,"A"],
+["カツオドリ","Sula leucogaster",30,"A"],
+["チシマウガラス","Urile urile",31,"A"],
+["ヒメウ","Urile pelagicus",31,"A"],
+["ウミウ","Phalacrocorax capillatus",31,"A"],
+["カワウ","Phalacrocorax carbo",31,"A"],
+["クロトキ","Threskiornis melanocephalus",32,"A"],
+["トキ","Nipponia nippon",32,"A"],
+["ブロンズトキ","Plegadis falcinellus",32,"A"],
+["ヘラサギ","Platalea leucorodia",32,"A"],
+["クロツラヘラサギ","Platalea minor",32,"A"],
+["サンカノゴイ","Botaurus stellaris",33,"A"],
+["ヨシゴイ","Ixobrychus sinensis",33,"A"],
+["オオヨシゴイ","Ixobrychus eurhythmus",33,"A"],
+["リュウキュウヨシゴイ","Ixobrychus cinnamomeus",33,"A"],
+["タカサゴクロサギ","Ixobrychus flavicollis",33,"A"],
+["ミゾゴイ","Gorsachius goisagi",33,"A"],
+["ズグロミゾゴイ","Gorsachius melanolophus",33,"A"],
+["ゴイサギ","Nycticorax nycticorax",33,"A"],
+["ハシブトゴイ","Nycticorax caledonicus",33,"A"],
+["ササゴイ","Butorides striata",33,"A"],
+["アカガシラサギ","Ardeola bacchus",33,"A"],
+["アマサギ","Bubulcus ibis",33,"A"],
+["アオサギ","Ardea cinerea",33,"A"],
+["ムラサキサギ","Ardea purpurea",33,"A"],
+["ダイサギ","Ardea alba",33,"A"],
+["チュウサギ","Ardea intermedia",33,"A"],
+["コサギ","Egretta garzetta",33,"A"],
+["クロサギ","Egretta sacra",33,"A"],
+["カラシラサギ","Egretta eulophotes",33,"A"],
+["モモイロペリカン","Pelecanus onocrotalus",34,"A"],
+["ホシバシペリカン","Pelecanus philippensis",34,"A"],
+["ハイイロペリカン","Pelecanus crispus",34,"A"],
+["ミサゴ","Pandion haliaetus",35,"A"],
+["ハチクマ","Pernis ptilorhynchus",36,"A"],
+["クロハゲワシ","Aegypius monachus",36,"A"],
+["カンムリワシ","Spilornis cheela",36,"A"],
+["クマタカ","Nisaetus nipalensis",36,"A"],
+["カラフトワシ","Clanga clanga",36,"A"],
+["カタシロワシ","Aquila heliaca",36,"A"],
+["イヌワシ","Aquila chrysaetos",36,"A"],
+["アカハラダカ","Accipiter soloensis",36,"A"],
+["ツミ","Accipiter gularis",36,"A"],
+["ハイタカ","Accipiter nisus",36,"A"],
+["オオタカ","Accipiter gentilis",36,"A"],
+["チュウヒ","Circus spilonotus",36,"A"],
+["ハイイロチュウヒ","Circus cyaneus",36,"A"],
+["アメリカハイイロチュウヒ","Circus hudsonius",36,"A"],
+["マダラチュウヒ","Circus melanoleucos",36,"A"],
+["トビ","Milvus migrans",36,"A"],
+["オオワシ","Haliaeetus pelagicus",36,"A"],
+["オジロワシ","Haliaeetus albicilla",36,"A"],
+["ハクトウワシ","Haliaeetus leucocephalus",36,"A"],
+["サシバ","Butastur indicus",36,"A"],
+["ケアシノスリ","Buteo lagopus",36,"A"],
+["オオノスリ","Buteo hemilasius",36,"A"],
+["ノスリ","Buteo japonicus",36,"A"],
+["アオバズク","Ninox japonica",37,"A"],
+["キンメフクロウ","Aegolius funereus",37,"A"],
+["コノハズク","Otus sunia",37,"A"],
+["リュウキュウコノハズク","Otus elegans",37,"A"],
+["オオコノハズク","Otus semitorques",37,"A"],
+["トラフズク","Asio otus",37,"A"],
+["コミミズク","Asio flammeus",37,"A"],
+["シロフクロウ","Bubo scandiacus",37,"A"],
+["ワシミミズク","Bubo bubo",37,"A"],
+["シマフクロウ","Ketupa blakistoni",37,"A"],
+["フクロウ","Strix uralensis",37,"A"],
+["ヤツガシラ","Upupa epops",38,"A"],
+["ブッポウソウ","Eurystomus orientalis",39,"A"],
+["アカショウビン","Halcyon coromanda",40,"A"],
+["ヤマショウビン","Halcyon pileata",40,"A"],
+["ナンヨウショウビン","Todiramphus chloris",40,"A"],
+["ミヤコショウビン","Todiramphus miyakoensis",40,"A"],
+["カワセミ","Alcedo atthis",40,"A"],
+["ミツユビカワセミ","Ceyx erithaca",40,"A"],
+["ヤマセミ","Megaceryle lugubris",40,"A"],
+["ルリオハチクイ","Merops philippinus",41,"A"],
+["ハチクイ","Merops ornatus",41,"A"],
+["アリスイ","Jynx torquilla",42,"A"],
+["コゲラ","Yungipicus kizuki",42,"A"],
+["ミユビゲラ","Picoides tridactylus",42,"A"],
+["コアカゲラ","Dryobates minor",42,"A"],
+["チャバラアカゲラ","Dendrocopos hyperythrus",42,"A"],
+["アカゲラ","Dendrocopos major",42,"A"],
+["ノグチゲラ","Dendrocopos noguchii",42,"A"],
+["オオアカゲラ","Dendrocopos leucotos",42,"A"],
+["キタタキ","Dryocopus javensis",42,"A"],
+["クマゲラ","Dryocopus martius",42,"A"],
+["アオゲラ","Picus awokera",42,"A"],
+["ヤマゲラ","Picus canus",42,"A"],
+["ヒメチョウゲンボウ","Falco naumanni",43,"A"],
+["チョウゲンボウ","Falco tinnunculus",43,"A"],
+["アカアシチョウゲンボウ","Falco amurensis",43,"A"],
+["コチョウゲンボウ","Falco columbarius",43,"A"],
+["チゴハヤブサ","Falco subbuteo",43,"A"],
+["シロハヤブサ","Falco rusticolus",43,"A"],
+["ハヤブサ","Falco peregrinus",43,"A"],
+["ズグロヤイロチョウ","Pitta sordida",44,"A"],
+["ヤイロチョウ","Pitta nympha",44,"A"],
+["モリツバメ","Artamus leucorynchus",45,"A"],
+["サンショウクイ","Pericrocotus divaricatus",46,"A"],
+["リュウキュウサンショウクイ","Pericrocotus tegimae",46,"A"],
+["アサクラサンショウクイ","Lalage melaschistos",46,"A"],
+["コウライウグイス","Oriolus chinensis",47,"A"],
+["カンムリオウチュウ","Dicrurus hottentottus",48,"A"],
+["ハイイロオウチュウ","Dicrurus leucophaeus",48,"A"],
+["オウチュウ","Dicrurus macrocercus",48,"A"],
+["クロエリヒタキ","Hypothymis azurea",49,"A"],
+["サンコウチョウ","Terpsiphone atrocaudata",49,"A"],
+["オオカラモズ","Lanius sphenocercus",50,"A"],
+["オオモズ","Lanius borealis",50,"A"],
+["チゴモズ","Lanius tigrinus",50,"A"],
+["セアカモズ","Lanius collurio",50,"A"],
+["アカモズ","Lanius cristatus",50,"A"],
+["モズ","Lanius bucephalus",50,"A"],
+["タカサゴモズ","Lanius schach",50,"A"],
+["カケス","Garrulus glandarius",51,"A"],
+["ルリカケス","Garrulus lidthi",51,"A"],
+["オナガ","Cyanopica cyanus",51,"A"],
+["カササギ","Pica serica",51,"A"],
+["ホシガラス","Nucifraga caryocatactes",51,"A"],
+["ニシコクマルガラス","Corvus monedula",51,"A"],
+["コクマルガラス","Corvus dauuricus",51,"A"],
+["ミヤマガラス","Corvus frugilegus",51,"A"],
+["ハシボソガラス","Corvus corone",51,"A"],
+["ハシブトガラス","Corvus macrorhynchos",51,"A"],
+["ワタリガラス","Corvus corax",51,"A"],
+["キレンジャク","Bombycilla garrulus",52,"A"],
+["ヒレンジャク","Bombycilla japonica",52,"A"],
+["ヒガラ","Periparus ater",53,"A"],
+["キバラガラ","Pardaliparus venustulus",53,"A"],
+["ヤマガラ","Sittiparus varius",53,"A"],
+["オリイヤマガラ","Sittiparus olivaceus",53,"A"],
+["ハシブトガラ","Poecile palustris",53,"A"],
+["コガラ","Poecile montanus",53,"A"],
+["ルリガラ","Cyanistes cyanus",53,"A"],
+["シジュウカラ","Parus cinereus",53,"A"],
+["ツリスガラ","Remiz consobrinus",54,"A"],
+["ヒゲガラ","Panurus biarmicus",55,"A"],
+["ヒバリ","Alauda arvensis",56,"A"],
+["ハマヒバリ","Eremophila alpestris",56,"A"],
+["ヒメコウテンシ","Calandrella brachydactyla",56,"A"],
+["クビワコウテンシ","Melanocorypha bimaculata",56,"A"],
+["コウテンシ","Melanocorypha mongolica",56,"A"],
+["コヒバリ","Alaudala cheleensis",56,"A"],
+["ヒヨドリ","Hypsipetes amaurotis",57,"A"],
+["シロガシラ","Pycnonotus sinensis",57,"A"],
+["ショウドウツバメ","Riparia riparia",58,"A"],
+["タイワンショウドウツバメ","Riparia paludicola",58,"A"],
+["リュウキュウツバメ","Hirundo tahitica",58,"A"],
+["ツバメ","Hirundo rustica",58,"A"],
+["イワツバメ","Delichon dasypus",58,"A"],
+["コシアカツバメ","Cecropis daurica",58,"A"],
+["ウグイス","Horornis diphone",59,"A"],
+["チョウセンウグイス","Horornis canturians",59,"A"],
+["ヤブサメ","Urosphena squameiceps",59,"A"],
+["エナガ","Aegithalos caudatus",60,"A"],
+["モリムシクイ","Phylloscopus sibilatrix",61,"A"],
+["キマユムシクイ","Phylloscopus inornatus",61,"A"],
+["シセンムシクイ","Phylloscopus yunnanensis",61,"A"],
+["カラフトムシクイ","Phylloscopus proregulus",61,"A"],
+["カラフトムジセッカ","Phylloscopus schwarzi",61,"A"],
+["ムジセッカ","Phylloscopus fuscatus",61,"A"],
+["キタヤナギムシクイ","Phylloscopus trochilus",61,"A"],
+["チフチャフ","Phylloscopus collybita",61,"A"],
+["センダイムシクイ","Phylloscopus coronatus",61,"A"],
+["イイジマムシクイ","Phylloscopus ijimae",61,"A"],
+["ヤナギムシクイ","Phylloscopus plumbeitarsus",61,"A"],
+["エゾムシクイ","Phylloscopus borealoides",61,"A"],
+["アムールムシクイ","Phylloscopus tenellipes",61,"A"],
+["メボソムシクイ","Phylloscopus xanthodryas",61,"A"],
+["オオムシクイ","Phylloscopus examinandus",61,"A"],
+["コムシクイ","Phylloscopus borealis",61,"A"],
+["オオヨシキリ","Acrocephalus orientalis",62,"A"],
+["コヨシキリ","Acrocephalus bistrigiceps",62,"A"],
+["スゲヨシキリ","Acrocephalus schoenobaenus",62,"A"],
+["マンシュウイナダヨシキリ","Acrocephalus tangorum",62,"A"],
+["ヤブヨシキリ","Acrocephalus dumetorum",62,"A"],
+["ハシブトオオヨシキリ","Arundinax aedon",62,"A"],
+["ヒメウタイムシクイ","Iduna caligata",62,"A"],
+["エゾセンニュウ","Locustella amnicola",63,"A"],
+["オオセッカ","Locustella pryeri",63,"A"],
+["シベリアセンニュウ","Locustella certhiola",63,"A"],
+["シマセンニュウ","Locustella ochotensis",63,"A"],
+["ウチヤマセンニュウ","Locustella pleskei",63,"A"],
+["マキノセンニュウ","Locustella lanceolata",63,"A"],
+["セッカ","Cisticola juncidis",64,"A"],
+["コノドジロムシクイ","Curruca curruca",65,"A"],
+["メグロ","Apalopteron familiare",66,"A"],
+["チョウセンメジロ","Zosterops erythropleurus",66,"A"],
+["メジロ","Zosterops japonicus",66,"A"],
+["キクイタダキ","Regulus regulus",67,"A"],
+["ミソサザイ","Troglodytes troglodytes",68,"A"],
+["ゴジュウカラ","Sitta europaea",69,"A"],
+["キバシリ","Certhia familiaris",70,"A"],
+["ギンムクドリ","Spodiopsar sericeus",71,"A"],
+["ムクドリ","Spodiopsar cineraceus",71,"A"],
+["シベリアムクドリ","Agropsar sturninus",71,"A"],
+["コムクドリ","Agropsar philippensis",71,"A"],
+["カラムクドリ","Sturnia sinensis",71,"A"],
+["バライロムクドリ","Pastor roseus",71,"A"],
+["ホシムクドリ","Sturnus vulgaris",71,"A"],
+["ハイイロチャツグミ","Catharus minimus",72,"A"],
+["トラツグミ","Zoothera aurea",72,"A"],
+["ミナミトラツグミ","Zoothera dauma",72,"A"],
+["オガサワラガビチョウ","Cichlopasser terrestris",72,"A"],
+["マミジロ","Geokichla sibirica",72,"A"],
+["オレンジジツグミ","Geokichla citrina",72,"A"],
+["ウタツグミ","Turdus philomelos",72,"A"],
+["ヤドリギツグミ","Turdus viscivorus",72,"A"],
+["クロウタドリ","Turdus mandarinus",72,"A"],
+["ワキアカツグミ","Turdus iliacus",72,"A"],
+["クロツグミ","Turdus cardis",72,"A"],
+["カラアカハラ","Turdus hortulorum",72,"A"],
+["マミチャジナイ","Turdus obscurus",72,"A"],
+["シロハラ","Turdus pallidus",72,"A"],
+["アカハラ","Turdus chrysolaus",72,"A"],
+["アカコッコ","Turdus celaenops",72,"A"],
+["ノハラツグミ","Turdus pilaris",72,"A"],
+["ノドグロツグミ","Turdus atrogularis",72,"A"],
+["ツグミ","Turdus eunomus",72,"A"],
+["ハチジョウツグミ","Turdus naumanni",72,"A"],
+["エゾビタキ","Muscicapa griseisticta",73,"A"],
+["サメビタキ","Muscicapa sibirica",73,"A"],
+["ミヤマヒタキ","Muscicapa ferruginea",73,"A"],
+["チャムネサメビタキ","Muscicapa muttui",73,"A"],
+["コサメビタキ","Muscicapa dauurica",73,"A"],
+["ムナフヒタキ","Muscicapa striata",73,"A"],
+["オオルリ","Cyanoptila cyanomelana",73,"A"],
+["ロクショウヒタキ","Eumyias thalassinus",73,"A"],
+["ヨーロッパコマドリ","Erithacus rubecula",73,"A"],
+["オガワコマドリ","Luscinia svecica",73,"A"],
+["ノゴマ","Calliope calliope",73,"A"],
+["コルリ","Larvivora cyane",73,"A"],
+["コマドリ","Larvivora akahige",73,"A"],
+["アカヒゲ","Larvivora komadori",73,"A"],
+["ホントウアカヒゲ","Larvivora namiyei",73,"A"],
+["シマゴマ","Larvivora sibilans",73,"A"],
+["マミジロキビタキ","Ficedula zanthopygia",73,"A"],
+["キビタキ","Ficedula narcissina",73,"A"],
+["リュウキュウキビタキ","Ficedula owstoni",73,"A"],
+["ムギマキ","Ficedula mugimaki",73,"A"],
+["ニシオジロビタキ","Ficedula parva",73,"A"],
+["オジロビタキ","Ficedula albicilla",73,"A"],
+["マダラヒタキ","Ficedula hypoleuca",73,"A"],
+["ルリビタキ","Tarsiger cyanurus",73,"A"],
+["セアカジョウビタキ","Phoenicurus erythronotus",73,"A"],
+["カワビタキ","Phoenicurus fuliginosus",73,"A"],
+["クロジョウビタキ","Phoenicurus ochruros",73,"A"],
+["シロビタイジョウビタキ","Phoenicurus phoenicurus",73,"A"],
+["ジョウビタキ","Phoenicurus auroreus",73,"A"],
+["ヒメイソヒヨ","Monticola gularis",73,"A"],
+["コシジロイソヒヨドリ","Monticola saxatilis",73,"A"],
+["イソヒヨドリ","Monticola solitarius",73,"A"],
+["ヤマザキヒタキ","Saxicola ferreus",73,"A"],
+["マミジロノビタキ","Saxicola rubetra",73,"A"],
+["クロノビタキ","Saxicola caprata",73,"A"],
+["ノビタキ","Saxicola stejnegeri",73,"A"],
+["ハシグロヒタキ","Oenanthe oenanthe",73,"A"],
+["イナバヒタキ","Oenanthe isabellina",73,"A"],
+["サバクヒタキ","Oenanthe deserti",73,"A"],
+["セグロサバクヒタキ","Oenanthe pleschanka",73,"A"],
+["カワガラス","Cinclus pallasii",74,"A"],
+["ニュウナイスズメ","Passer cinnamomeus",75,"A"],
+["スズメ","Passer montanus",75,"A"],
+["イエスズメ","Passer domesticus",75,"A"],
+["イワヒバリ","Prunella collaris",76,"A"],
+["ヤマヒバリ","Prunella montanella",76,"A"],
+["カヤクグリ","Prunella rubida",76,"A"],
+["イワミセキレイ","Dendronanthus indicus",77,"A"],
+["ニシツメナガセキレイ","Motacilla flava",77,"A"],
+["ツメナガセキレイ","Motacilla tschutschensis",77,"A"],
+["キガシラセキレイ","Motacilla citreola",77,"A"],
+["キセキレイ","Motacilla cinerea",77,"A"],
+["ハクセキレイ","Motacilla alba",77,"A"],
+["セグロセキレイ","Motacilla grandis",77,"A"],
+["マミジロタヒバリ","Anthus richardi",77,"A"],
+["コマミジロタヒバリ","Anthus godlewskii",77,"A"],
+["マキバタヒバリ","Anthus pratensis",77,"A"],
+["ヨーロッパビンズイ","Anthus trivialis",77,"A"],
+["ビンズイ","Anthus hodgsoni",77,"A"],
+["セジロタヒバリ","Anthus gustavi",77,"A"],
+["ウスベニタヒバリ","Anthus roseatus",77,"A"],
+["ムネアカタヒバリ","Anthus cervinus",77,"A"],
+["タヒバリ","Anthus rubescens",77,"A"],
+["ズアオアトリ","Fringilla coelebs",78,"A"],
+["アトリ","Fringilla montifringilla",78,"A"],
+["シメ","Coccothraustes coccothraustes",78,"A"],
+["コイカル","Eophona migratoria",78,"A"],
+["イカル","Eophona personata",78,"A"],
+["ギンザンマシコ","Pinicola enucleator",78,"A"],
+["ウソ","Pyrrhula pyrrhula",78,"A"],
+["ハギマシコ","Leucosticte arctoa",78,"A"],
+["アカマシコ","Carpodacus erythrinus",78,"A"],
+["オガサワラマシコ","Carpodacus ferreorostris",78,"A"],
+["ベニマシコ","Carpodacus sibiricus",78,"A"],
+["オオマシコ","Carpodacus roseus",78,"A"],
+["カワラヒワ","Chloris sinica",78,"A"],
+["オガサワラカワラヒワ","Chloris kittlitzi",78,"A"],
+["ベニヒワ","Acanthis flammea",78,"A"],
+["イスカ","Loxia curvirostra",78,"A"],
+["ナキイスカ","Loxia leucoptera",78,"A"],
+["マヒワ","Spinus spinus",78,"A"],
+["ツメナガホオジロ","Calcarius lapponicus",79,"A"],
+["ユキホオジロ","Plectrophenax nivalis",79,"A"],
+["キアオジ","Emberiza citrinella",80,"A"],
+["シラガホオジロ","Emberiza leucocephalos",80,"A"],
+["ホオジロ","Emberiza cioides",80,"A"],
+["イワバホオジロ","Emberiza buchanani",80,"A"],
+["ズアオホオジロ","Emberiza hortulana",80,"A"],
+["シロハラホオジロ","Emberiza tristrami",80,"A"],
+["ホオアカ","Emberiza fucata",80,"A"],
+["コホオアカ","Emberiza pusilla",80,"A"],
+["キマユホオジロ","Emberiza chrysophrys",80,"A"],
+["カシラダカ","Emberiza rustica",80,"A"],
+["ミヤマホオジロ","Emberiza elegans",80,"A"],
+["シマアオジ","Emberiza aureola",80,"A"],
+["シマノジコ","Emberiza rutila",80,"A"],
+["ズグロチャキンチョウ","Emberiza melanocephala",80,"A"],
+["チャキンチョウ","Emberiza bruniceps",80,"A"],
+["ノジコ","Emberiza sulphurata",80,"A"],
+["シベリアアオジ","Emberiza spodocephala",80,"A"],
+["アオジ","Emberiza personata",80,"A"],
+["クロジ","Emberiza variabilis",80,"A"],
+["シベリアジュリン","Emberiza pallasi",80,"A"],
+["コジュリン","Emberiza yessoensis",80,"A"],
+["オオジュリン","Emberiza schoeniclus",80,"A"],
+["ゴマフスズメ","Passerella iliaca",81,"A"],
+["ミヤマシトド","Zonotrichia leucophrys",81,"A"],
+["キガシラシトド","Zonotrichia atricapilla",81,"A"],
+["サバンナシトド","Passerculus sandwichensis",81,"A"],
+["ウタスズメ","Melospiza melodia",81,"A"],
+["カオグロアメリカムシクイ","Geothlypis trichas",82,"A"],
+["キヅタアメリカムシクイ","Setophaga coronata",82,"A"],
+["コクチョウ","Cygnus atratus",0,"B"],
+["コリンウズラ","Colinus virginianus",83,"B"],
+["タイリクキジ","Phasianus colchicus",1,"B"],
+["インドクジャク","Pavo cristatus",1,"B"],
+["コジュケイ","Bambusicola thoracicus",1,"B"],
+["テッケイ","Bambusicola sonorivox",1,"B"],
+["カワラバト（ドバト）","Columba livia",7,"B"],
+["クロエリセイタカシギ","Himantopus mexicanus",13,"B"],
+["オキナインコ","Myiopsitta monachus",84,"B"],
+["ダルマインコ","Psittacula alexandri",85,"B"],
+["オオホンセイインコ","Psittacula eupatria",85,"B"],
+["ホンセイインコ","Psittacula krameri",85,"B"],
+["セキセイインコ","Melopsittacus undulatus",85,"B"],
+["ヤマムスメ","Urocissa caerulea",51,"B"],
+["サンジャク","Urocissa erythroryncha",51,"B"],
+["ソウシチョウ","Leiothrix lutea",86,"B"],
+["ガビチョウ","Garrulax canorus",86,"B"],
+["ヒゲガビチョウ","Ianthocincla cineracea",86,"B"],
+["カオジロガビチョウ","Pterorhinus sannio",86,"B"],
+["カオグロガビチョウ","Pterorhinus perspicillatus",86,"B"],
+["ハッカチョウ","Acridotheres cristatellus",71,"B"],
+["ジャワハッカ","Acridotheres javanicus",71,"B"],
+["ハイイロハッカ","Acridotheres ginginianus",71,"B"],
+["インドハッカ","Acridotheres tristis",71,"B"],
+["メンハタオリドリ","Ploceus intermedius",87,"B"],
+["オオキンランチョウ","Euplectes orix",87,"B"],
+["ブンチョウ","Padda oryzivora",88,"B"],
+["シマキンパラ","Lonchura punctulata",88,"B"],
+["コシジロキンパラ","Lonchura striata",88,"B"],
+["ギンパラ","Lonchura malacca",88,"B"],
+["キンパラ","Lonchura atricapilla",88,"B"],
+["ヘキチョウ","Lonchura maja",88,"B"],
+["ホオアカカエデチョウ","Estrilda melpoda",88,"B"],
+["カエデチョウ","Estrilda troglodytes",88,"B"],
+["ベニスズメ","Amandava amandava",88,"B"],
+["ホウオウジャク","Vidua paradisaea",89,"B"],
+["コウカンチョウ","Paroaria coronata",90,"B"]];
+
+</script>
+<script>
+"use strict";
+// ---------- data ----------
+function altNames(ja){
+  const out=[]; const m=ja.match(/^(.*?)[（(](.*?)[)）]$/);
+  if(m){out.push(m[1],m[2])} else out.push(ja);
+  return out;
+}
+const ALL = SPECIES.map(([ja,sci,f,p],i)=>({i,ja,sci,f,p,fam:FAMILIES[f][0],famSci:FAMILIES[f][1],ord:FAMILIES[f][2],alts:altNames(ja)}));
+const BY_SCI = new Map(ALL.map(s=>[s.sci,s]));
+
+// ---------- storage (best effort) ----------
+const LS={get(k,d){try{const v=localStorage.getItem("bq."+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
+          set(k,v){try{localStorage.setItem("bq."+k,JSON.stringify(v))}catch(e){}}};
+const st = {
+  mode: "normal",                       // normal | review
+  ans: LS.get("ans","choice"),           // choice | typed
+  incB: LS.get("incB",false),
+  fam: LS.get("fam","all"),
+  removeOnOk: LS.get("removeOnOk",true),
+  screen: LS.get("screen",true),
+  wrong: new Set(LS.get("wrong",[]).filter(s=>BY_SCI.has(s))),
+  score: LS.get("score",{n:0,ok:0}),
+  qn:0
+};
+const saveWrong=()=>LS.set("wrong",[...st.wrong]);
+
+// ---------- dom ----------
+const $=id=>document.getElementById(id);
+const el={photo:$("photo"),plateMsg:$("plateMsg"),attr:$("attr"),choices:$("choices"),typedForm:$("typedForm"),typedInput:$("typedInput"),
+  typedSub:$("typedSub"),result:$("result"),empty:$("empty"),next:$("nextBtn"),rate:$("rate"),tally:$("tally"),wrongCount:$("wrongCount"),
+  prompt:$("prompt"),qno:$("qno"),famSel:$("famSel"),incB:$("incB"),scopeLabel:$("scopeLabel")};
+
+// ---------- pools ----------
+function baseSet(){ return ALL.filter(s=>st.incB || s.p==="A"); }
+function pool(){
+  if(st.mode==="review") return ALL.filter(s=>st.wrong.has(s.sci));
+  return baseSet().filter(s=>st.fam==="all" || s.fam===st.fam);
+}
+const rnd=n=>Math.floor(Math.random()*n);
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+
+// distractors: same family -> same order -> neighbouring families in list order
+function distractors(ans){
+  const cands = ALL.filter(s=>s!==ans && (st.incB || s.p==="A" || s.p===ans.p));
+  const picked=[]; const used=new Set([ans.ja]);
+  const take=list=>{for(const s of shuffle(list.slice())){if(picked.length>=3)return; if(!used.has(s.ja)){picked.push(s);used.add(s.ja)}}};
+  take(cands.filter(s=>s.f===ans.f));
+  if(picked.length<3) take(cands.filter(s=>s.ord===ans.ord && s.f!==ans.f));
+  if(picked.length<3){
+    const rest=cands.filter(s=>!used.has(s.ja)).map(s=>({s,d:Math.abs(s.f-ans.f)+Math.random()*0.5})).sort((a,b)=>a.d-b.d).slice(0,12).map(x=>x.s);
+    take(rest);
+  }
+  return picked;
+}
+
+// ---------- photo screening ----------
+// Metadata screen (no pixels): annotations, resolution.
+const PF = {
+  minLong: 900, minShort: 600,
+  minScore: 0.60,        // bird detection confidence
+  minArea: 0.06,         // bird box area / image area
+  minSpan: 0.30,         // bird box longest side / image side
+  minSharp: 60,          // Laplacian variance inside bird box (256px crop)
+  maxSky: 0.80           // share of background that is smooth sky-like
+};
+function metaReject(o, ph){
+  for(const a of (o.annotations||[])){
+    const t=a.controlled_attribute_id, v=a.controlled_value_id;
+    if(t===22 && v!==24) return "痕跡（羽・巣など）";      // Evidence of Presence ≠ Organism
+    if(t===17 && v===19) return "死体";
+    if(t===1 && v===7) return "卵";
+  }
+  const d=ph.original_dimensions;
+  if(d){ const L=Math.max(d.width,d.height), S=Math.min(d.width,d.height);
+    if(L<PF.minLong||S<PF.minShort) return "解像度不足"; }
+  return null;
+}
+let detector=null, detectorState="idle";   // idle | loading | ready | failed
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement("script");s.src=src;s.async=false;s.onload=res;s.onerror=rej;document.head.append(s)})}
+function loadDetector(){
+  if(detectorState!=="idle") return;
+  detectorState="loading";
+  loadScript("https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js")
+    .then(()=>loadScript("https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"))
+    .then(()=>cocoSsd.load({base:"lite_mobilenet_v2"}))
+    .then(m=>{detector=m;detectorState="ready";if(window.onDetector)onDetector()})
+    .catch(()=>{detectorState="failed";if(window.onDetector)onDetector()});
+}
+async function waitDetector(ms){
+  const t0=Date.now();
+  while(detectorState==="loading" && Date.now()-t0<ms) await new Promise(r=>setTimeout(r,200));
+  return detectorState==="ready";
+}
+function loadCors(url,ms=15000){
+  return new Promise((res,rej)=>{
+    const im=new Image(); im.crossOrigin="anonymous";
+    const t=setTimeout(()=>{im.src="";rej(new Error("img-timeout"))},ms);
+    im.onload=()=>{clearTimeout(t); im.naturalWidth>0?res(im):rej(new Error("img-empty"))};
+    im.onerror=()=>{clearTimeout(t);rej(new Error("img-error"))};
+    im.src=url;
+  });
+}
+// pixel analysis; returns {ok, reason, m:metrics}
+async function analyzePhoto(im){
+  const W=im.naturalWidth, H=im.naturalHeight;
+  const sc=Math.min(1,640/Math.max(W,H));
+  const cw=Math.round(W*sc), ch=Math.round(H*sc);
+  const cv=document.createElement("canvas"); cv.width=cw; cv.height=ch;
+  const cx=cv.getContext("2d",{willReadFrequently:true}); cx.drawImage(im,0,0,cw,ch);
+  const dets=(await detector.detect(cv,10,0.2)).filter(d=>d.class==="bird");
+  const m={};
+  if(!dets.length) return {ok:false,reason:"鳥を検出できない",m};
+  const best=dets.reduce((a,b)=>(b.bbox[2]*b.bbox[3]*b.score>a.bbox[2]*a.bbox[3]*a.score?b:a));
+  let [x,y,w,h]=best.bbox; x=Math.max(0,x); y=Math.max(0,y); w=Math.min(cw-x,w); h=Math.min(ch-y,h);
+  m.score=+best.score.toFixed(2); m.area=+(w*h/(cw*ch)).toFixed(3); m.span=+Math.max(w/cw,h/ch).toFixed(2); m.n=dets.length;
+  if(best.score<PF.minScore) return {ok:false,reason:"鳥らしさが低い",m};
+  if(m.area<PF.minArea||m.span<PF.minSpan) return {ok:false,reason:"鳥が小さすぎる",m};
+  // sharpness: Laplacian variance of the bird crop resized to 256px on the long side
+  const k=256/Math.max(w,h), bw=Math.max(8,Math.round(w*k)), bh=Math.max(8,Math.round(h*k));
+  const c2=document.createElement("canvas"); c2.width=bw; c2.height=bh;
+  const x2=c2.getContext("2d",{willReadFrequently:true}); x2.drawImage(cv,x,y,w,h,0,0,bw,bh);
+  const g=x2.getImageData(0,0,bw,bh).data, L=new Float32Array(bw*bh);
+  for(let i=0;i<bw*bh;i++) L[i]=0.299*g[i*4]+0.587*g[i*4+1]+0.114*g[i*4+2];
+  let s=0,s2=0,n=0;
+  for(let yy=1;yy<bh-1;yy++) for(let xx=1;xx<bw-1;xx++){const i=yy*bw+xx; const v=4*L[i]-L[i-1]-L[i+1]-L[i-bw]-L[i+bw]; s+=v;s2+=v*v;n++}
+  m.sharp=Math.round(s2/n-(s/n)**2);
+  if(m.sharp<PF.minSharp) return {ok:false,reason:"ピンぼけ・低画質",m};
+  // sky background: smooth, blue or pale-grey pixels outside the bird box
+  const D=cx.getImageData(0,0,cw,ch).data; let bg=0, sky=0;
+  const px=(X,Y)=>{const i=(Y*cw+X)*4; return [D[i],D[i+1],D[i+2]]};
+  for(let Y=2;Y<ch-2;Y+=4) for(let X=2;X<cw-2;X+=4){
+    if(X>=x&&X<x+w&&Y>=y&&Y<y+h) continue; bg++;
+    const [r,gg,b]=px(X,Y), [r2,g2,b2]=px(X+2,Y), [r3,g3,b3]=px(X,Y+2);
+    const lum=(r+gg+b)/3, mx=Math.max(r,gg,b), mn=Math.min(r,gg,b), sat=mx?(mx-mn)/mx:0;
+    const grad=Math.abs(r-r2)+Math.abs(gg-g2)+Math.abs(b-b2)+Math.abs(r-r3)+Math.abs(gg-g3)+Math.abs(b-b3);
+    const smooth=grad<12;
+    const blue=b>r+12&&b>=gg-4, pale=lum>150&&sat<0.18;
+    if(smooth&&(blue||pale)) sky++;
+  }
+  m.sky=bg?+(sky/bg).toFixed(2):0;
+  if(m.sky>PF.maxSky) return {ok:false,reason:"空が背景（見上げ・飛翔）",m};
+  return {ok:true,reason:"",m};
+}
+
+// ---------- iNaturalist ----------
+const API="https://api.inaturalist.org/v1/observations";
+const totals=new Map();       // sci -> total_results
+const deadSci=new Set();      // species with no usable observations this session
+async function getJSON(url,ms=12000){
+  for(let attempt=0;attempt<3;attempt++){
+    const ac=new AbortController(); const t=setTimeout(()=>ac.abort(),ms);
+    try{
+      const r=await fetch(url,{signal:ac.signal,headers:{Accept:"application/json"}});
+      if(r.status===429||r.status>=500){await sleep(1200*(attempt+1));continue}
+      if(!r.ok) throw new Error("HTTP "+r.status);
+      return await r.json();
+    }finally{clearTimeout(t)}
+  }
+  throw new Error("API busy");
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const LIC="cc0,cc-by,cc-by-nc,cc-by-sa,cc-by-nd,cc-by-nc-sa,cc-by-nc-nd";
+const PER=20, TOPN=200, MAXCHECK=14;
+function q(sci,page,lic){
+  const p=new URLSearchParams({taxon_name:sci,quality_grade:"research",photos:"true",captive:"false",per_page:String(PER),page:String(page),order_by:"votes"});
+  if(lic) p.set("photo_license",LIC);
+  return API+"?"+p.toString();
+}
+// per species: CC-licensed observations first (their photos can be analysed); others only when none exist
+const info=new Map();
+async function speciesInfo(sp){
+  let inf=info.get(sp.sci); if(inf) return inf;
+  let r=await getJSON(q(sp.sci,1,true)), lic=true;
+  if(!r.total_results){ r=await getJSON(q(sp.sci,1,false)); lic=false; }
+  if(!r.total_results) throw new Error("no-observations");
+  inf={lic,total:r.total_results,pages:new Map([[1,r.results||[]]]),tried:new Set()};
+  info.set(sp.sci,inf); return inf;
+}
+// candidates from a random page among the most-faved observations
+async function candidates(sp){
+  const inf=await speciesInfo(sp);
+  const nPages=Math.max(1,Math.ceil(Math.min(inf.total,TOPN)/PER));
+  const page=1+rnd(nPages);
+  let res=inf.pages.get(page);
+  if(!res){ res=(await getJSON(q(sp.sci,page,inf.lic))).results||[]; inf.pages.set(page,res); }
+  const build=()=>{const l=[]; for(const o of res)(o.photos||[]).slice(0,2).forEach((ph,j)=>{if(ph&&ph.url&&!ph.hidden&&!inf.tried.has(ph.id))l.push({o,ph,j})}); return shuffle(l).sort((a,b)=>a.j-b.j)};
+  let list=build();
+  if(!list.length){ inf.tried.clear(); list=build(); }
+  return {inf,list};
+}
+const sizeUrl=(u,s)=>u.replace(/\/square\.(\w+)/,"/"+s+".$1");
+function loadImage(url,ms=15000){
+  return new Promise((res,rej)=>{
+    const im=new Image(); const t=setTimeout(()=>{im.src="";rej(new Error("img-timeout"))},ms);
+    im.onload=()=>{clearTimeout(t); (im.naturalWidth>0)?res(url):rej(new Error("img-empty"))};
+    im.onerror=()=>{clearTimeout(t);rej(new Error("img-error"))};
+    im.src=url;
+  });
+}
+async function finalize(o,ph){
+  let src;
+  try{src=await loadImage(sizeUrl(ph.url,"large"))}catch(e){ try{src=await loadImage(sizeUrl(ph.url,"medium"))}catch(e2){return null} }
+  return {src,attribution:ph.attribution||"",obsUrl:o.uri||("https://www.inaturalist.org/observations/"+o.id)};
+}
+// one usable photo for a species; relax=true falls back to the best rejected photo
+async function photoFor(sp,relax){
+  let fallback=null, checked=0;
+  for(let round=0;round<2&&checked<MAXCHECK;round++){
+    let c;
+    try{ c=await candidates(sp) }catch(e){ if(e.message==="no-observations") deadSci.add(sp.sci); throw e; }
+    for(const {o,ph} of c.list){
+      if(checked>=MAXCHECK) break;
+      c.inf.tried.add(ph.id);
+      if(st.screen && metaReject(o,ph)) continue;
+      checked++;
+      if(st.screen && c.inf.lic && detectorState==="ready"){
+        let v;
+        try{ v=await analyzePhoto(await loadCors(sizeUrl(ph.url,"medium"))) }catch(e){ continue }
+        if(!v.ok){ const m=v.m; if(m.score&&(!fallback||m.score*m.area>fallback.k)) fallback={k:m.score*m.area,o,ph}; continue; }
+      }
+      const out=await finalize(o,ph); if(out) return out;
+    }
+  }
+  if(relax&&fallback){ const out=await finalize(fallback.o,fallback.ph); if(out) return out; }
+  throw new Error("no-photo");
+}
+
+// ---------- question building ----------
+const recent=[];
+async function buildQuestion(token){
+  if(st.screen && detectorState==="loading") await waitDetector(30000);
+  for(let tries=0;tries<8;tries++){
+    if(token!==genToken) return null;
+    let p=pool().filter(s=>!deadSci.has(s.sci));
+    if(!p.length) return {empty:true};
+    let cand=p.filter(s=>!recent.includes(s.sci)); if(!cand.length) cand=p;
+    const sp=cand[rnd(cand.length)];
+    try{
+      const ph=await photoFor(sp, tries>=3 || p.length<=3);
+      return {sp,ph,choices:shuffle([sp,...distractors(sp)])};
+    }catch(e){ /* try another species */ }
+  }
+  throw new Error("give-up");
+}
+let genToken=0, preloaded=null, cur=null, answered=false;
+function invalidate(){genToken++;preloaded=null}
+function preload(){
+  const tok=genToken;
+  const pr=buildQuestion(tok).catch(()=>null);
+  preloaded={tok,pr};
+}
+
+// ---------- render ----------
+function renderScore(){
+  const {n,ok}=st.score;
+  el.rate.textContent = n? Math.round(ok/n*100)+"%" : "–";
+  el.tally.textContent = ok+" / "+n+" 問";
+  el.wrongCount.textContent = st.wrong.size;
+  const scope = st.mode==="review" ? "苦手 "+st.wrong.size+"種" : (st.fam==="all" ? (st.incB?"全"+baseSet().length+"種":"在来"+baseSet().length+"種") : st.fam);
+  el.scopeLabel.textContent=scope;
+}
+function setPressed(){
+  $("modeNormal").setAttribute("aria-pressed",st.mode==="normal");
+  $("modeReview").setAttribute("aria-pressed",st.mode==="review");
+  $("ansChoice").setAttribute("aria-pressed",st.ans==="choice");
+  $("ansTyped").setAttribute("aria-pressed",st.ans==="typed");
+}
+function showLoading(text){
+  el.photo.classList.remove("on");
+  el.plateMsg.hidden=false;
+  el.plateMsg.innerHTML='<div class="spin"></div><div></div>';
+  el.plateMsg.lastChild.textContent=text||"iNaturalistから写真を取得中…";
+  el.attr.innerHTML="&nbsp;"; el.qno.hidden=true;
+  el.choices.innerHTML=""; el.typedForm.hidden=true; el.typedSub.hidden=true;
+  el.result.hidden=true; el.empty.hidden=true; el.prompt.hidden=false;
+  el.next.disabled=true;
+}
+function showEmpty(){
+  el.plateMsg.hidden=false; el.plateMsg.textContent= st.mode==="review"?"苦手リストは空です":"出題できる種がありません";
+  el.prompt.hidden=true; el.choices.innerHTML=""; el.typedForm.hidden=true; el.typedSub.hidden=true; el.result.hidden=true;
+  el.empty.hidden=false; el.empty.innerHTML="";
+  const p=document.createElement("div");
+  p.textContent= st.mode==="review" ? "通常モードで間違えた種がここにたまります。間違えた種だけを繰り返し出題します。" : "設定の「出題する科」を見直してください。";
+  const b=document.createElement("button"); b.className="iconbtn"; b.textContent= st.mode==="review"?"通常モードに戻る":"すべての科にする";
+  b.onclick=()=>{ if(st.mode==="review"){st.mode="normal"} else {st.fam="all";LS.set("fam","all");el.famSel.value="all"} setPressed(); invalidate(); next(); };
+  el.empty.append(p,b); el.next.disabled=true;
+}
+function showError(){
+  el.plateMsg.hidden=false; el.plateMsg.innerHTML="";
+  const t=document.createElement("div"); t.textContent="写真を取得できませんでした。通信状況を確認してください。";
+  const b=document.createElement("button"); b.className="iconbtn"; b.textContent="もう一度読み込む"; b.onclick=()=>{invalidate();next()};
+  el.plateMsg.append(t,b);
+}
+function showQuestion(qq){
+  cur=qq; answered=false; st.qn++;
+  recent.push(qq.sp.sci); if(recent.length>12) recent.shift();
+  el.photo.onerror=()=>{ if(!answered){ showLoading("画像の読み込みに失敗。別の写真を取得中…"); invalidate(); next(); } };
+  el.photo.src=qq.ph.src; el.photo.classList.add("on"); el.plateMsg.hidden=true;
+  el.qno.hidden=false; el.qno.textContent=(st.mode==="review"?"復習 ":"第")+st.qn+(st.mode==="review"?"":"問");
+  el.attr.textContent="";
+  el.attr.append("Photo: "+(qq.ph.attribution||"iNaturalist user")+" · ");
+  const a=document.createElement("a"); a.href=qq.ph.obsUrl; a.target="_blank"; a.rel="noopener"; a.textContent="iNaturalist"; el.attr.append(a);
+  el.prompt.innerHTML = st.ans==="choice" ? "この鳥の<b>和名</b>は？" : "この鳥の<b>和名</b>を入力してください";
+  el.result.hidden=true; el.empty.hidden=true; el.next.disabled=true;
+  if(st.ans==="choice"){
+    el.typedForm.hidden=true; el.typedSub.hidden=true; el.choices.innerHTML="";
+    qq.choices.forEach((s,idx)=>{
+      const b=document.createElement("button"); b.className="choice"; b.type="button";
+      const k=document.createElement("span"); k.className="k"; k.textContent="ABCD"[idx];
+      const t=document.createElement("span"); t.textContent=s.ja;
+      b.append(k,t); b.onclick=()=>answerChoice(s,b); el.choices.append(b);
+    });
+  }else{
+    el.choices.innerHTML=""; el.typedForm.hidden=false; el.typedSub.hidden=false;
+    el.typedInput.value=""; el.typedInput.disabled=false; $("typedGo").disabled=false; $("giveUp").disabled=false;
+  }
+}
+
+// ---------- answering ----------
+function norm(s){
+  return (s||"").normalize("NFKC").replace(/[ぁ-ゖ]/g,c=>String.fromCharCode(c.charCodeAt(0)+0x60))
+    .replace(/[\s・･\-‐－―ｰ〜~]/g,m=>/[ｰ\-‐－―]/.test(m)?"ー":"").replace(/[（）()]/g,"").trim();
+}
+function record(ok){
+  st.score.n++; if(ok) st.score.ok++; LS.set("score",st.score);
+  const sci=cur.sp.sci;
+  if(!ok){ st.wrong.add(sci); saveWrong(); }
+  else if(st.mode==="review" && st.removeOnOk){ st.wrong.delete(sci); saveWrong(); }
+  renderScore();
+}
+function showResult(ok,yours){
+  const s=cur.sp; const r=el.result; r.hidden=false; r.className="result "+(ok?"ok":"ng"); r.innerHTML="";
+  const mk=(cls,txt)=>{const d=document.createElement("div");d.className=cls;if(txt!=null)d.textContent=txt;return d};
+  r.append(mk("verdict",ok?"正解":"不正解"));
+  r.append(mk("ans-ja",s.ja));
+  r.append(mk("ans-sci",s.sci));
+  const f=mk("ans-fam"); const b=document.createElement("b"); b.textContent=s.fam;
+  f.append(s.ord+" › ",b," ("+s.famSci+")"+(s.p==="B"?" · 外来種":"")); r.append(f);
+  if(!ok && yours!=null){ const y=mk("yours"); const x=document.createElement("s"); x.textContent=yours||"（未回答）"; y.append("あなたの回答：",x); r.append(y); }
+  if(st.mode==="review" && ok && st.removeOnOk) r.append(mk("yours","苦手リストから外しました（残り "+st.wrong.size+"種）"));
+  if(!ok && st.mode==="normal") r.append(mk("yours","苦手リストに追加しました"));
+  const a=document.createElement("a"); a.className="obs"; a.href=cur.ph.obsUrl; a.target="_blank"; a.rel="noopener"; a.textContent="この観察記録をiNaturalistで見る"; r.append(a);
+  el.next.disabled=false;
+  r.scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+function answerChoice(s,btn){
+  if(answered) return; answered=true;
+  const ok=s===cur.sp;
+  [...el.choices.children].forEach((b,idx)=>{
+    b.disabled=true; const c=cur.choices[idx];
+    if(c===cur.sp) b.classList.add("ok"); else if(b===btn) b.classList.add("ng"); else b.classList.add("dim");
+  });
+  record(ok); showResult(ok,null);
+}
+function answerTyped(giveUp){
+  if(answered) return;
+  const v=el.typedInput.value;
+  if(!giveUp && !norm(v)){ el.typedInput.focus(); return; }
+  answered=true;
+  const ok=!giveUp && cur.sp.alts.some(a=>norm(a)===norm(v));
+  el.typedInput.disabled=true; $("typedGo").disabled=true; $("giveUp").disabled=true; el.typedInput.blur();
+  record(ok); showResult(ok, giveUp?"":v);
+}
+el.typedForm.addEventListener("submit",e=>{e.preventDefault();answerTyped(false)});
+$("giveUp").onclick=()=>answerTyped(true);
+
+// ---------- flow ----------
+async function next(){
+  showLoading(st.screen && detectorState==="loading" ? "画像判定モデルを準備中…（初回のみ約18MB）" : "iNaturalistから写真を取得・判定中…");
+  if(!pool().filter(s=>!deadSci.has(s.sci)).length){ showEmpty(); return; }
+  const tok=genToken;
+  let qq=null;
+  if(preloaded && preloaded.tok===tok){ qq=await preloaded.pr; preloaded=null; }
+  if(qq && !qq.empty && !pool().includes(qq.sp)) qq=null;   // pool changed since preload
+  if(!qq){ try{ qq=await buildQuestion(tok) }catch(e){ qq=null } }
+  if(tok!==genToken) return;
+  if(!qq){ showError(); return; }
+  if(qq.empty){ showEmpty(); return; }
+  showQuestion(qq);
+  preload();
+}
+el.next.onclick=()=>next();
+
+// ---------- controls ----------
+function setMode(m){ if(st.mode===m) return; st.mode=m; st.qn=0; setPressed(); renderScore(); invalidate(); next(); }
+$("modeNormal").onclick=()=>setMode("normal");
+$("modeReview").onclick=()=>setMode("review");
+function setAns(a){
+  if(st.ans===a) return; st.ans=a; LS.set("ans",a); setPressed();
+  if(cur && !answered && el.plateMsg.hidden){ st.qn--; showQuestion(cur); }
+}
+$("ansChoice").onclick=()=>setAns("choice");
+$("ansTyped").onclick=()=>setAns("typed");
+$("setBtn").onclick=()=>{const s=$("settings"); s.hidden=!s.hidden; $("setBtn").setAttribute("aria-expanded",!s.hidden)};
+function fillFamilies(){
+  const counts=new Map(); baseSet().forEach(s=>counts.set(s.fam,(counts.get(s.fam)||0)+1));
+  el.famSel.innerHTML="";
+  const o=document.createElement("option"); o.value="all"; o.textContent="すべての科（"+baseSet().length+"種）"; el.famSel.append(o);
+  let lastOrd=null, grp=null;
+  FAMILIES.forEach(([ja,sci,ord])=>{
+    if(!counts.has(ja)) return;
+    if(ord!==lastOrd){grp=document.createElement("optgroup");grp.label=ord;el.famSel.append(grp);lastOrd=ord}
+    if([...grp.children].some(x=>x.value===ja)) return;
+    const op=document.createElement("option"); op.value=ja; op.textContent=ja+"（"+counts.get(ja)+"種）"; grp.append(op);
+  });
+  if(st.fam!=="all" && !counts.has(st.fam)) st.fam="all";
+  el.famSel.value=st.fam;
+}
+el.famSel.onchange=()=>{st.fam=el.famSel.value; LS.set("fam",st.fam); renderScore(); if(st.mode==="normal"){invalidate();next()}};
+el.incB.checked=st.incB;
+el.incB.onchange=()=>{st.incB=el.incB.checked; LS.set("incB",st.incB); fillFamilies(); renderScore(); invalidate(); next()};
+$("removeOnOk").checked=st.removeOnOk;
+$("removeOnOk").onchange=e=>{st.removeOnOk=e.target.checked; LS.set("removeOnOk",st.removeOnOk)};
+const armed={};
+function confirmBtn(id,label,act){
+  const b=$(id); b.onclick=()=>{
+    if(armed[id]){ clearTimeout(armed[id]); armed[id]=null; b.textContent=label; act(); return; }
+    b.textContent="もう一度タップで実行"; armed[id]=setTimeout(()=>{armed[id]=null;b.textContent=label},3000);
+  };
+}
+confirmBtn("resetScore","正答率カウンターをリセット",()=>{st.score={n:0,ok:0};LS.set("score",st.score);renderScore()});
+confirmBtn("resetWrong","苦手リストを空にする",()=>{st.wrong.clear();saveWrong();renderScore();if(st.mode==="review"){invalidate();next()}});
+
+function renderScreenState(){
+  const t={idle:"",loading:"画像判定モデルを読み込み中です（初回のみ約18MB）。",ready:"画像判定：有効。羽だけ・遠すぎ・空を見上げた写真・ピンぼけを除外し、お気に入りの多い写真から出題します。",failed:"画像判定モデルを読み込めませんでした。注釈と解像度だけで絞り込みます。"};
+  $("screenState").textContent = st.screen ? t[detectorState] : "オフ：iNaturalistの写真をそのまま出題します。";
+}
+window.onDetector=renderScreenState;
+$("screen").checked=st.screen;
+$("screen").onchange=e=>{st.screen=e.target.checked; LS.set("screen",st.screen); if(st.screen) loadDetector(); renderScreenState(); invalidate(); next()};
+if(st.screen) loadDetector();
+renderScreenState();
+fillFamilies(); setPressed(); renderScore(); next();
+</script>
+</body>
+</html>
