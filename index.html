@@ -76,6 +76,7 @@ main .wrap{display:flex;flex-direction:column;gap:12px;padding-block:14px}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion: reduce){.spin{animation:none}.plate img{transition:none}}
 .qno{position:absolute;left:10px;top:10px;background:rgba(0,0,0,.55);color:#fff;font-size:12px;padding:2px 8px;border-radius:999px;font-variant-numeric:tabular-nums}
+.chip{position:absolute;right:10px;top:10px;background:rgba(0,0,0,.55);color:#fff;font-size:11px;padding:2px 8px;border-radius:999px;font-variant-numeric:tabular-nums}
 .attr{font-size:11px;color:var(--muted);line-height:1.4;margin-top:-6px;overflow-wrap:anywhere}
 .attr a{color:inherit}
 
@@ -169,6 +170,7 @@ main .wrap{display:flex;flex-direction:column;gap:12px;padding-block:14px}
       <img id="photo" alt="出題中の鳥の写真">
       <div class="msg" id="plateMsg"><div class="spin"></div><div>iNaturalistから写真を取得中…</div></div>
       <div class="qno" id="qno" hidden></div>
+      <div class="chip" id="aiChip" hidden></div>
     </div>
     <div class="attr" id="attr">&nbsp;</div>
 
@@ -1049,14 +1051,33 @@ function metaReject(o, ph){
 }
 let detector=null, detectorState="idle";   // idle | loading | ready | failed
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement("script");s.src=src;s.async=false;s.onload=res;s.onerror=rej;document.head.append(s)})}
+const TF_URL="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js";
+const COCO_URL="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js";
+const MODEL_URL="https://storage.googleapis.com/tfjs-models/savedmodel/ssdlite_mobilenet_v2/model.json";
+const MODEL_IDB="indexeddb://bq-coco-lite-v1";
+let detectorProgress=0, detectorFrom="";
+const notifyDetector=()=>{ if(window.onDetector) onDetector(); };
+// model is kept in IndexedDB after the first download, so later launches skip the 18MB fetch
+async function initDetector(){
+  await loadScript(TF_URL); await loadScript(COCO_URL);
+  try{ const d=await cocoSsd.load({base:"lite_mobilenet_v2",modelUrl:MODEL_IDB}); detectorFrom="端末内"; return d; }catch(e){}
+  const g=await tf.loadGraphModel(MODEL_URL,{onProgress:p=>{detectorProgress=p; notifyDetector();}});
+  try{
+    await g.save(MODEL_IDB); g.dispose();
+    try{ navigator.storage && navigator.storage.persist && navigator.storage.persist(); }catch(e){}
+    const d=await cocoSsd.load({base:"lite_mobilenet_v2",modelUrl:MODEL_IDB}); detectorFrom="ダウンロード"; return d;
+  }catch(e){
+    try{ g.dispose(); }catch(_){}
+    detectorFrom="ダウンロード（保存不可）";
+    return await cocoSsd.load({base:"lite_mobilenet_v2"});
+  }
+}
 function loadDetector(){
   if(detectorState!=="idle") return;
-  detectorState="loading";
-  loadScript("https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js")
-    .then(()=>loadScript("https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"))
-    .then(()=>cocoSsd.load({base:"lite_mobilenet_v2"}))
-    .then(m=>{detector=m;detectorState="ready";if(window.onDetector)onDetector()})
-    .catch(()=>{detectorState="failed";if(window.onDetector)onDetector()});
+  detectorState="loading"; notifyDetector();
+  initDetector()
+    .then(m=>{detector=m;detectorState="ready";notifyDetector()})
+    .catch(()=>{detectorState="failed";notifyDetector()});
 }
 async function waitDetector(ms){
   const t0=Date.now();
@@ -1200,7 +1221,6 @@ async function photoFor(sp,relax){
 // ---------- question building ----------
 const recent=[];
 async function buildQuestion(token){
-  if(st.screen && detectorState==="loading") await waitDetector(30000);
   for(let tries=0;tries<8;tries++){
     if(token!==genToken) return null;
     let p=pool().filter(s=>!deadSci.has(s.sci));
@@ -1338,7 +1358,7 @@ $("giveUp").onclick=()=>answerTyped(true);
 
 // ---------- flow ----------
 async function next(){
-  showLoading(st.screen && detectorState==="loading" ? "画像判定モデルを準備中…（初回のみ約18MB）" : "iNaturalistから写真を取得・判定中…");
+  showLoading("iNaturalistから写真を取得中…");
   if(!pool().filter(s=>!deadSci.has(s.sci)).length){ showEmpty(); return; }
   const tok=genToken;
   let qq=null;
@@ -1394,10 +1414,17 @@ confirmBtn("resetScore","正答率カウンターをリセット",()=>{st.score=
 confirmBtn("resetWrong","苦手リストを空にする",()=>{st.wrong.clear();saveWrong();renderScore();if(st.mode==="review"){invalidate();next()}});
 
 function renderScreenState(){
-  const t={idle:"",loading:"画像判定モデルを読み込み中です（初回のみ約18MB）。",ready:"画像判定：有効。羽だけ・遠すぎ・空を見上げた写真・ピンぼけを除外し、お気に入りの多い写真から出題します。",failed:"画像判定モデルを読み込めませんでした。注釈と解像度だけで絞り込みます。"};
+  const pct=Math.round(detectorProgress*100);
+  const t={idle:"",
+    loading: detectorProgress>0 ? "画像判定モデルをダウンロード中（"+pct+"%・初回のみ約18MB）。準備ができるまでは簡易判定（注釈・解像度・お気に入り数）で出題します。" : "画像判定モデルを準備中です。準備ができるまでは簡易判定で出題します。",
+    ready:"画像判定：有効（モデル："+detectorFrom+"）。羽だけ・遠すぎ・空を見上げた写真・ピンぼけを除外し、お気に入りの多い写真から出題します。",
+    failed:"画像判定モデルを読み込めませんでした。注釈と解像度だけで絞り込みます。"};
   $("screenState").textContent = st.screen ? t[detectorState] : "オフ：iNaturalistの写真をそのまま出題します。";
+  const chip=$("aiChip");
+  chip.hidden = !(st.screen && detectorState==="loading");
+  chip.textContent = detectorProgress>0 ? "画像判定 準備中 "+pct+"%" : "画像判定 準備中";
 }
-window.onDetector=renderScreenState;
+window.onDetector=()=>{ renderScreenState(); if(detectorState==="ready") preloaded=null; };
 $("screen").checked=st.screen;
 $("screen").onchange=e=>{st.screen=e.target.checked; LS.set("screen",st.screen); if(st.screen) loadDetector(); renderScreenState(); invalidate(); next()};
 if(st.screen) loadDetector();
